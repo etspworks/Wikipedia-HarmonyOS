@@ -654,12 +654,12 @@ struct WMFWhichCameFirstViewPage {
         method: http.RequestMethod.GET,
         expectDataType: http.HttpDataType.ARRAY_BUFFER
       });
-      const file: fileIo.File = fileIo.openSync(path, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE |
+      const file: fileIo.File = await fileIo.open(path, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE |
         fileIo.OpenMode.TRUNC);
       try {
-        fileIo.writeSync(file.fd, resp.result as ArrayBuffer);
+        await fileIo.write(file.fd, resp.result as ArrayBuffer);
       } finally {
-        fileIo.closeSync(file);
+        await fileIo.close(file);
       }
       return true;
     } catch (e) {
@@ -714,12 +714,12 @@ struct WMFWhichCameFirstViewPage {
       const png: ArrayBuffer = await packer.packing(pixelMap, { format: 'image/png', quality: 100 });
       packer.release();
       const cardPath: string = ctx.cacheDir + '/which_came_first_score.png';
-      const file: fileIo.File = fileIo.openSync(cardPath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE |
+      const file: fileIo.File = await fileIo.open(cardPath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE |
         fileIo.OpenMode.TRUNC);
       try {
-        fileIo.writeSync(file.fd, png);
+        await fileIo.write(file.fd, png);
       } finally {
-        fileIo.closeSync(file);
+        await fileIo.close(file);
       }
       const data: systemShare.SharedData = new systemShare.SharedData({
         utd: 'general.png',

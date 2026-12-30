@@ -209,24 +209,28 @@ struct HelpViewControllerPage {
     const ctx = getContext(this) as common.UIAbilityContext;
     try {
       const zipPath: string = ctx.cacheDir + '/app-container.zip';
-      if (fileIo.accessSync(zipPath)) {
-        fileIo.unlinkSync(zipPath);
+      if (await fileIo.access(zipPath)) {
+        await fileIo.unlink(zipPath);
       }
       // the preferences go in as JSON without the login session (removeUnnecessaryFiles...
       // drops the container's Library, cookies included)
       const prefsDir: string = ctx.cacheDir + '/preferences';
-      if (!fileIo.accessSync(prefsDir)) {
-        fileIo.mkdirSync(prefsDir);
+      if (!(await fileIo.access(prefsDir))) {
+        await fileIo.mkdir(prefsDir);
       }
-      const prefsFile: fileIo.File = fileIo.openSync(prefsDir + '/preferences.json',
+      const prefsFile: fileIo.File = await fileIo.open(prefsDir + '/preferences.json',
         fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
       try {
-        fileIo.writeSync(prefsFile.fd, Prefs.exportJSON(SessionStore.privateKeys));
+        await fileIo.write(prefsFile.fd, Prefs.exportJSON(SessionStore.privateKeys));
       } finally {
-        fileIo.closeSync(prefsFile);
+        await fileIo.close(prefsFile);
       }
-      const dirs: string[] = [ctx.filesDir, ctx.databaseDir, prefsDir]
-        .filter((d: string) => fileIo.accessSync(d));
+      const dirs: string[] = [];
+      for (const dir of [ctx.filesDir, ctx.databaseDir, prefsDir]) {
+        if (await fileIo.access(dir)) {
+          dirs.push(dir);
+        }
+      }
       await zlib.compressFiles(dirs, zipPath, {
         level: zlib.CompressLevel.COMPRESS_LEVEL_DEFAULT_COMPRESSION
       });

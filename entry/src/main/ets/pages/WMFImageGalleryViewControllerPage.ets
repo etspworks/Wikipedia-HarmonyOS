@@ -59,6 +59,7 @@ export struct WMFImageGalleryView {
   @Prop initialIndex: number = 0;
   @State items: MWKImageInfo[] = [];
   @State currentIndex: number = 0;
+  @State saving: boolean = false;
   onClose?: () => void;
   private imagesSource: ImageInfoDataSource = new ImageInfoDataSource();
 
@@ -211,6 +212,7 @@ export struct WMFImageGalleryView {
               })
             Button('Save image')
               .id('gallery_save')
+              .enabled(!this.saving)
               .type(ButtonType.Normal)
               .backgroundColor(Color.Transparent)
               .fontSize(15)
@@ -314,11 +316,19 @@ export struct WMFImageGalleryView {
     });
   }
 
-  private saveImage(): void {
-    this.saveCurrentImage().catch((e: Error) => {
-      console.error('gallery: save failed: ' + e.message);
+  private async saveImage(): Promise<void> {
+    if (this.saving) {
+      return;
+    }
+    this.saving = true;
+    try {
+      await this.saveCurrentImage();
+    } catch (e) {
+      console.error('gallery: save failed: ' + (e as Error).message);
       this.getUIContext().getPromptAction().showToast({ message: 'Could not save this image' });
-    });
+    } finally {
+      this.saving = false;
+    }
   }
 
   // Save-to-photos without any media permission: the asset-creation dialog grants a
@@ -328,6 +338,7 @@ export struct WMFImageGalleryView {
     if (url === '') {
       return;
     }
+    const title: string = this.saveTitle();
     const ctx = getContext(this) as common.UIAbilityContext;
     const request = http.createHttp();
     let buffer: ArrayBuffer;
@@ -342,16 +353,16 @@ export struct WMFImageGalleryView {
     }
     const extension: string = this.extensionFor(url);
     const cachePath: string = ctx.cacheDir + '/gallery_image.' + extension;
-    const cached: fileIo.File = fileIo.openSync(cachePath,
+    const cached: fileIo.File = await fileIo.open(cachePath,
       fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
     try {
-      fileIo.writeSync(cached.fd, buffer);
+      await fileIo.write(cached.fd, buffer);
     } finally {
-      fileIo.closeSync(cached);
+      await fileIo.close(cached);
     }
     const helper: photoAccessHelper.PhotoAccessHelper = photoAccessHelper.getPhotoAccessHelper(ctx);
     const config: photoAccessHelper.PhotoCreationConfig = {
-      title: this.saveTitle(),
+      title: title,
       fileNameExtension: extension,
       photoType: photoAccessHelper.PhotoType.IMAGE
     };
@@ -360,11 +371,11 @@ export struct WMFImageGalleryView {
     if (targets.length === 0) {
       return;
     }
-    const target: fileIo.File = fileIo.openSync(targets[0], fileIo.OpenMode.WRITE_ONLY);
+    const target: fileIo.File = await fileIo.open(targets[0], fileIo.OpenMode.WRITE_ONLY);
     try {
-      fileIo.writeSync(target.fd, buffer);
+      await fileIo.write(target.fd, buffer);
     } finally {
-      fileIo.closeSync(target);
+      await fileIo.close(target);
     }
     this.getUIContext().getPromptAction().showToast({ message: 'Image saved to Photos' });
   }
